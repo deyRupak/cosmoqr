@@ -73,7 +73,7 @@ button {
   align-items: center;
   justify-content: center;
 
-  padding: 2rem;
+  padding: 0 2rem;
   text-align: center;
 
   position: relative;
@@ -174,5 +174,123 @@ button {
 
   .switch-button {
     margin-top: 1.5rem;
+  }
+}
+
+.create-panel {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.create-controls {
+  width: min(100%, 720px);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.5rem;
+}
+
+.create-label {
+  display: block;
+  margin-bottom: 0.65rem;
+
+  font-family: "DM Mono", monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: rgba(245, 245, 247, 0.38);
+}
+
+.input-shell {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+
+  padding: 0.25rem 0.85rem;
+
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+
+  background: rgba(255, 255, 255, 0.035);
+
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.input-shell:focus-within {
+  border-color: rgba(167, 139, 250, 0.55);
+  background: rgba(255, 255, 255, 0.055);
+
+  box-shadow:
+    0 0 30px rgba(124, 58, 237, 0.1);
+}
+
+.input-symbol {
+  color: #a78bfa;
+  font-size: 0.9rem;
+}
+
+.input-shell input {
+  width: 100%;
+  padding: 0.65rem 0;
+
+  border: 0;
+  outline: none;
+  background: transparent;
+
+  color: rgba(255, 255, 255, 0.88);
+  font-family: "DM Mono", monospace;
+  font-size: 0.78rem;
+}
+
+.input-shell input::placeholder {
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.controls {
+  display: none;
+}
+
+.share-button {
+  padding: 0.85rem 1.1rem;
+
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+
+  background: transparent;
+  color: rgba(255, 255, 255, 0.58);
+
+  font-family: "DM Mono", monospace;
+  font-size: 0.78rem;
+
+  cursor: pointer;
+
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease;
+}
+
+.share-button:hover {
+  color: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.switch-button,
+.share-button {
+  margin: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .create-controls {
+    flex-wrap: wrap;
+  }
+
+  .create-panel {
+    flex-basis: 100%;
   }
 }

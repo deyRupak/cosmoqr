@@ -27,6 +27,7 @@ type Particle = {
 type CosmoCanvasProps = {
     content: string;
     isGalaxy: boolean;
+    isEmpty: boolean;
 };
 
 function pseudoRandom(value: number) {
@@ -162,6 +163,7 @@ function hexToRgba(
 function CosmoCanvas({
     content,
     isGalaxy,
+    isEmpty,
 }: CosmoCanvasProps) {
     const canvasRef =
         useRef<HTMLCanvasElement>(null);
@@ -181,6 +183,12 @@ function CosmoCanvas({
     const lastTimeRef =
         useRef(0);
 
+    const entryProgressRef =
+        useRef(1);
+
+    const wasEmptyRef =
+        useRef(isEmpty);
+
     useEffect(() => {
         const canvas =
             canvasRef.current;
@@ -194,7 +202,28 @@ function CosmoCanvas({
 
         let size = 0;
 
+        const enteringFromEmpty =
+            wasEmptyRef.current &&
+            !isEmpty;
+
+        if (enteringFromEmpty) {
+            entryProgressRef.current = 0;
+        }
+
+        wasEmptyRef.current = isEmpty;
+
         const setupParticles = () => {
+
+            /*
+             * Empty input has no QR geometry.
+             * The canvas will instead render the
+             * singular hero star.
+             */
+            if (isEmpty) {
+                particlesRef.current = [];
+                return;
+            }
+
             const qr = QRCode.create(
                 content,
                 {
@@ -1066,6 +1095,868 @@ function CosmoCanvas({
             context.globalAlpha = 1;
         };
 
+        const drawEmptyStar = (
+            time: number
+        ) => {
+            const centerX =
+                size / 2;
+
+            const centerY =
+                size / 2;
+
+            const pulse =
+                1 +
+                Math.sin(time * 1.8) *
+                0.055;
+
+            const outerRadius =
+                size *
+                0.075 *
+                pulse;
+
+            const glow =
+                context.createRadialGradient(
+                    centerX,
+                    centerY,
+                    0,
+                    centerX,
+                    centerY,
+                    outerRadius
+                );
+
+            glow.addColorStop(
+                0,
+                "rgba(255,248,230,0.95)"
+            );
+
+            glow.addColorStop(
+                0.18,
+                "rgba(255,215,145,0.7)"
+            );
+
+            glow.addColorStop(
+                0.45,
+                "rgba(168,85,247,0.22)"
+            );
+
+            glow.addColorStop(
+                1,
+                "rgba(168,85,247,0)"
+            );
+
+            context.fillStyle =
+                glow;
+
+            context.beginPath();
+
+            context.arc(
+                centerX,
+                centerY,
+                outerRadius,
+                0,
+                Math.PI * 2
+            );
+
+            context.fill();
+
+            /*
+             * Main four-point star.
+             */
+            const flare =
+                size *
+                0.055 *
+                pulse;
+
+            context.save();
+
+            context.globalCompositeOperation =
+                "screen";
+
+            context.fillStyle =
+                "#fff8e7";
+
+            context.globalAlpha =
+                0.95;
+
+            context.beginPath();
+
+            context.moveTo(
+                centerX,
+                centerY - flare
+            );
+
+            context.lineTo(
+                centerX + flare * 0.16,
+                centerY - flare * 0.16
+            );
+
+            context.lineTo(
+                centerX + flare,
+                centerY
+            );
+
+            context.lineTo(
+                centerX + flare * 0.16,
+                centerY + flare * 0.16
+            );
+
+            context.lineTo(
+                centerX,
+                centerY + flare
+            );
+
+            context.lineTo(
+                centerX - flare * 0.16,
+                centerY + flare * 0.16
+            );
+
+            context.lineTo(
+                centerX - flare,
+                centerY
+            );
+
+            context.lineTo(
+                centerX - flare * 0.16,
+                centerY - flare * 0.16
+            );
+
+            context.closePath();
+
+            context.fill();
+
+            /*
+             * Bright nucleus.
+             */
+            context.globalAlpha = 1;
+
+            context.beginPath();
+
+            context.arc(
+                centerX,
+                centerY,
+                size * 0.008,
+                0,
+                Math.PI * 2
+            );
+
+            context.fill();
+
+            context.restore();
+        };
+
+        const drawEmptyToGalaxy = (
+            timestamp: number,
+            progress: number
+        ) => {
+            const centerX =
+                size / 2;
+
+            const centerY =
+                size / 2;
+
+            const time =
+                timestamp * 0.001;
+
+            /*
+             * Phase 1:
+             * The star charges before exploding.
+             */
+            const chargeProgress =
+                clamp(progress / 0.22);
+
+            if (chargeProgress < 1) {
+                const pulse =
+                    1 +
+                    Math.sin(
+                        time * 8
+                    ) *
+                    0.12 *
+                    chargeProgress;
+
+                const radius =
+                    size *
+                    0.075 *
+                    pulse;
+
+                const glow =
+                    context.createRadialGradient(
+                        centerX,
+                        centerY,
+                        0,
+                        centerX,
+                        centerY,
+                        radius * 2.8
+                    );
+
+                glow.addColorStop(
+                    0,
+                    `rgba(255,255,245,${0.95 *
+                    chargeProgress})`
+                );
+
+                glow.addColorStop(
+                    0.18,
+                    `rgba(255,215,145,${0.7 *
+                    chargeProgress})`
+                );
+
+                glow.addColorStop(
+                    0.5,
+                    `rgba(168,85,247,${0.25 *
+                    chargeProgress})`
+                );
+
+                glow.addColorStop(
+                    1,
+                    "rgba(168,85,247,0)"
+                );
+
+                context.fillStyle =
+                    glow;
+
+                context.beginPath();
+
+                context.arc(
+                    centerX,
+                    centerY,
+                    radius * 2.8,
+                    0,
+                    Math.PI * 2
+                );
+
+                context.fill();
+
+                drawEmptyStar(time);
+
+                return;
+            }
+
+            /*
+             * Phase 2:
+             * Star explodes and particles travel
+             * outward before settling into the galaxy.
+             */
+            const explosionProgress =
+                clamp(
+                    (progress - 0.22) /
+                    0.78
+                );
+
+            const explosionEase =
+                easeOutCubic(
+                    explosionProgress
+                );
+
+            /*
+             * Atmospheric flash.
+             */
+            if (
+                explosionProgress < 0.45
+            ) {
+                const flash =
+                    Math.sin(
+                        (explosionProgress /
+                            0.45) *
+                        Math.PI
+                    );
+
+                const flashGradient =
+                    context.createRadialGradient(
+                        centerX,
+                        centerY,
+                        0,
+                        centerX,
+                        centerY,
+                        size * 0.48
+                    );
+
+                flashGradient.addColorStop(
+                    0,
+                    `rgba(255,255,255,${flash *
+                    0.18})`
+                );
+
+                flashGradient.addColorStop(
+                    0.18,
+                    `rgba(255,190,100,${flash *
+                    0.1})`
+                );
+
+                flashGradient.addColorStop(
+                    0.5,
+                    `rgba(168,85,247,${flash *
+                    0.055})`
+                );
+
+                flashGradient.addColorStop(
+                    1,
+                    "rgba(168,85,247,0)"
+                );
+
+                context.fillStyle =
+                    flashGradient;
+
+                context.fillRect(
+                    0,
+                    0,
+                    size,
+                    size
+                );
+            }
+
+            /*
+             * Bring the normal galaxy environment in
+             * gradually during the explosion.
+             */
+            const environmentPresence =
+                easeOutCubic(
+                    clamp(
+                        explosionProgress /
+                        0.72
+                    )
+                );
+
+            drawAmbientSpace(
+                environmentPresence
+            );
+
+            drawBackgroundStars(
+                environmentPresence,
+                time
+            );
+
+            drawDustLanes(
+                environmentPresence,
+                time
+            );
+
+            drawStarClusters(
+                environmentPresence,
+                time
+            );
+
+            particlesRef.current.forEach(
+                (particle, index) => {
+                    /*
+                     * Direction from the center toward this
+                     * particle's eventual galaxy position.
+                     */
+                    const dx =
+                        particle.galaxyX -
+                        centerX;
+
+                    const dy =
+                        particle.galaxyY -
+                        centerY;
+
+                    const distance =
+                        Math.hypot(dx, dy) || 1;
+
+                    const directionX =
+                        dx / distance;
+
+                    const directionY =
+                        dy / distance;
+
+                    /*
+                     * Every particle gets a slightly different
+                     * timing so the explosion feels organic.
+                     */
+                    const delay =
+                        particle.delay * 0.12;
+
+                    const particleProgress =
+                        clamp(
+                            (explosionProgress -
+                                delay) /
+                            (1 - delay)
+                        );
+
+                    /*
+                     * First shoot beyond the galaxy,
+                     * then fall back into the final orbit.
+                     */
+                    const outwardDistance =
+                        Math.min(
+                            size * 0.52,
+                            Math.max(
+                                size * 0.025,
+                                particle.radius *
+                                1.45
+                            )
+                        );
+
+                    const outwardProgress =
+                        easeOutCubic(
+                            clamp(
+                                particleProgress /
+                                0.58
+                            )
+                        );
+
+                    const settleProgress =
+                        easeInOutCubic(
+                            clamp(
+                                (particleProgress -
+                                    0.42) /
+                                0.58
+                            )
+                        );
+
+                    const launchX =
+                        centerX +
+                        directionX *
+                        outwardDistance;
+
+                    const launchY =
+                        centerY +
+                        directionY *
+                        outwardDistance;
+
+                    const rotationProgress =
+                        easeInOutCubic(
+                            clamp(
+                                (particleProgress - 0.45) /
+                                0.55
+                            )
+                        );
+
+                    const baseAngularSpeed =
+                        0.22 /
+                        (
+                            1 +
+                            particle.radius /
+                            (size * 0.12)
+                        );
+
+                    const individualSpeed =
+                        baseAngularSpeed *
+                        (
+                            0.92 +
+                            particle.drift *
+                            0.16
+                        );
+
+                    const rotation =
+                        time *
+                        individualSpeed *
+                        rotationProgress;
+
+                    const rotatedAngle =
+                        particle.angle +
+                        rotation;
+
+                    const depthScale =
+                        0.92 +
+                        particle.depth * 0.1;
+
+                    const finalX =
+                        centerX +
+                        Math.cos(rotatedAngle) *
+                        particle.radius *
+                        depthScale;
+
+                    const finalY =
+                        centerY +
+                        Math.sin(rotatedAngle) *
+                        particle.radius *
+                        0.67 *
+                        depthScale;
+
+                    let x: number;
+                    let y: number;
+
+                    if (
+                        particleProgress < 0.42
+                    ) {
+                        x = lerp(
+                            centerX,
+                            launchX,
+                            outwardProgress
+                        );
+
+                        y = lerp(
+                            centerY,
+                            launchY,
+                            outwardProgress
+                        );
+                    } else {
+                        x = lerp(
+                            launchX,
+                            finalX,
+                            settleProgress
+                        );
+
+                        y = lerp(
+                            launchY,
+                            finalY,
+                            settleProgress
+                        );
+                    }
+
+                    /*
+                     * Small irregularity makes the explosion
+                     * feel less mechanically radial.
+                     */
+                    const wobble =
+                        Math.sin(
+                            time * 2 +
+                            index * 0.7
+                        ) *
+                        size *
+                        0.003 *
+                        particleProgress;
+
+                    x +=
+                        -directionY *
+                        wobble;
+
+                    y +=
+                        directionX *
+                        wobble;
+
+                    const brightness =
+                        particle.brightness;
+
+                    const isBrightStar =
+                        brightness > 1.02;
+
+                    const isHeroStar =
+                        brightness > 1.13 &&
+                        particle.depth > 0.72;
+
+                    const isHotStar =
+                        particle.depth > 0.82 &&
+                        particle.twinkle > 0.72;
+
+                    const isWarmStar =
+                        particle.cluster > 0.91 &&
+                        brightness > 0.92;
+
+                    let starColor =
+                        particle.color;
+
+                    if (isHotStar) {
+                        starColor =
+                            brightness > 1.05
+                                ? "#e0e7ff"
+                                : "#bfdbfe";
+                    } else if (isWarmStar) {
+                        starColor =
+                            brightness > 1.05
+                                ? "#fff7d6"
+                                : "#fde68a";
+                    }
+
+                    const galaxySize =
+                        Math.max(
+                            0.7,
+                            particle.size *
+                            (0.11 +
+                                particle.depth *
+                                0.16)
+                        );
+
+                    const targetSize =
+                        galaxySize *
+                        (particle.cluster >
+                            0.84
+                            ? 1.35
+                            : 1) *
+                        (isHeroStar
+                            ? 2.05
+                            : isBrightStar
+                                ? 1.55
+                                : 1);
+
+                    /*
+                     * Particles start as hot pieces of the star
+                     * and shrink into their normal galaxy size.
+                     */
+                    const sizeProgress =
+                        easeOutCubic(
+                            particleProgress
+                        );
+
+                    const particleSize =
+                        lerp(
+                            particle.size * 0.45,
+                            targetSize,
+                            sizeProgress
+                        );
+
+                    const twinkle =
+                        0.8 +
+                        Math.sin(
+                            time *
+                            (1.1 +
+                                particle.twinkle *
+                                1.2) +
+                            index * 0.73
+                        ) *
+                        0.2;
+
+                    const alpha =
+                        clamp(
+                            (0.7 +
+                                brightness *
+                                0.45) *
+                            twinkle
+                        );
+
+                    /*
+                     * Explosion streak.
+                     */
+                    if (
+                        particleProgress < 0.5
+                    ) {
+                        const streak =
+                            size *
+                            0.035 *
+                            (1 -
+                                particleProgress /
+                                0.5);
+
+                        context.globalAlpha =
+                            alpha * 0.5;
+
+                        context.fillStyle =
+                            starColor;
+
+                        context.fillRect(
+                            x -
+                            directionX *
+                            streak,
+                            y -
+                            directionY *
+                            streak,
+                            Math.max(
+                                1,
+                                streak * 1.8
+                            ),
+                            Math.max(
+                                1,
+                                particleSize *
+                                0.4
+                            )
+                        );
+                    }
+
+                    context.globalAlpha =
+                        alpha;
+
+                    /*
+                     * Bright particles get a little glow
+                     * during the explosion.
+                     */
+                    if (
+                        isBrightStar &&
+                        particleProgress < 0.85
+                    ) {
+                        const glow =
+                            context.createRadialGradient(
+                                x,
+                                y,
+                                0,
+                                x,
+                                y,
+                                particleSize * 5
+                            );
+
+                        glow.addColorStop(
+                            0,
+                            hexToRgba(
+                                starColor,
+                                0.5 *
+                                (1 -
+                                    particleProgress *
+                                    0.3)
+                            )
+                        );
+
+                        glow.addColorStop(
+                            0.35,
+                            hexToRgba(
+                                starColor,
+                                0.16 *
+                                (1 -
+                                    particleProgress *
+                                    0.3)
+                            )
+                        );
+
+                        glow.addColorStop(
+                            1,
+                            "rgba(0,0,0,0)"
+                        );
+
+                        context.fillStyle =
+                            glow;
+
+                        context.beginPath();
+
+                        context.arc(
+                            x,
+                            y,
+                            particleSize * 4,
+                            0,
+                            Math.PI * 2
+                        );
+
+                        context.fill();
+                    }
+
+                    /*
+ * Gradually transform the explosion particles
+ * into the normal galaxy stars.
+ */
+                    const galaxyStyleProgress =
+                        easeInOutCubic(
+                            clamp(
+                                (particleProgress - 0.25) /
+                                0.75
+                            )
+                        );
+
+                    const finalSize =
+                        particleSize *
+                        lerp(
+                            1.35,
+                            1,
+                            galaxyStyleProgress
+                        );
+
+                    /*
+                     * Glow starts early and becomes stronger as the
+                     * particles settle into the galaxy.
+                     */
+                    if (
+                        galaxyStyleProgress > 0.05
+                    ) {
+                        const glowStrength =
+                            galaxyStyleProgress *
+                            (isHeroStar ? 0.55 : 0.32);
+
+                        const glow =
+                            context.createRadialGradient(
+                                x,
+                                y,
+                                0,
+                                x,
+                                y,
+                                finalSize * 4.5
+                            );
+
+                        glow.addColorStop(
+                            0,
+                            hexToRgba(
+                                starColor,
+                                glowStrength
+                            )
+                        );
+
+                        glow.addColorStop(
+                            0.3,
+                            hexToRgba(
+                                starColor,
+                                glowStrength * 0.28
+                            )
+                        );
+
+                        glow.addColorStop(
+                            1,
+                            "rgba(0,0,0,0)"
+                        );
+
+                        context.globalAlpha =
+                            alpha *
+                            galaxyStyleProgress;
+
+                        context.fillStyle =
+                            glow;
+
+                        context.beginPath();
+
+                        context.arc(
+                            x,
+                            y,
+                            finalSize * 4.5,
+                            0,
+                            Math.PI * 2
+                        );
+
+                        context.fill();
+                    }
+
+                    /*
+                     * Square star body.
+                     */
+                    context.globalAlpha =
+                        alpha;
+
+                    context.fillStyle =
+                        starColor;
+
+                    context.fillRect(
+                        x - finalSize / 2,
+                        y - finalSize / 2,
+                        finalSize,
+                        finalSize
+                    );
+
+                    /*
+                     * Cross flare gradually appears as the particle
+                     * becomes part of the galaxy.
+                     */
+                    if (
+                        galaxyStyleProgress > 0.55 &&
+                        (
+                            isHeroStar ||
+                            (
+                                brightness > 1.1 &&
+                                particle.depth > 0.65
+                            )
+                        )
+                    ) {
+                        const flareProgress =
+                            clamp(
+                                (galaxyStyleProgress - 0.55) /
+                                0.45
+                            );
+
+                        const flare =
+                            finalSize *
+                            (
+                                isHeroStar
+                                    ? 3.8
+                                    : 2.8
+                            ) *
+                            flareProgress;
+
+                        context.globalAlpha =
+                            alpha *
+                            0.22 *
+                            flareProgress;
+
+                        context.fillRect(
+                            x - flare / 2,
+                            y - 0.35,
+                            flare,
+                            0.7
+                        );
+
+                        context.fillRect(
+                            x - 0.35,
+                            y - flare / 2,
+                            0.7,
+                            flare
+                        );
+                    }
+                });
+
+            context.globalAlpha = 1;
+        };
+
         const draw = (
             timestamp: number
         ) => {
@@ -1085,6 +1976,32 @@ function CosmoCanvas({
                 size,
                 size
             );
+
+            /*
+            * Empty input = singular star.
+            */
+            if (isEmpty) {
+                drawEmptyStar(
+                    timestamp * 0.001
+                );
+
+                context.globalAlpha = 1;
+
+                return;
+            }
+
+            if (
+                entryProgressRef.current < 1
+            ) {
+                drawEmptyToGalaxy(
+                    timestamp,
+                    entryProgressRef.current
+                );
+
+                context.globalAlpha = 1;
+
+                return;
+            }
 
             const rawProgress =
                 progressRef.current;
@@ -1627,6 +2544,17 @@ function CosmoCanvas({
                     targetRef.current;
             }
 
+            if (
+                entryProgressRef.current < 1
+            ) {
+                entryProgressRef.current =
+                    Math.min(
+                        entryProgressRef.current +
+                        delta / 1450,
+                        1
+                    );
+            }
+
             draw(timestamp);
 
             animationFrameRef.current =
@@ -1661,12 +2589,16 @@ function CosmoCanvas({
                 );
             }
         };
-    }, [content]);
+    }, [content, isEmpty]);
 
     useEffect(() => {
+        if (isEmpty) {
+            return;
+        }
+
         targetRef.current =
             isGalaxy ? 1 : 0;
-    }, [isGalaxy]);
+    }, [isGalaxy, isEmpty]);
 
     return (
         <canvas
